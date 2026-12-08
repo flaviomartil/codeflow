@@ -120,10 +120,10 @@ test('the trimming notice is a pure choice of the section text', () => {
   expect(full).toContain('When the output indicates truncation')
   expect(bare).not.toContain(TRIM_LINE)
   expect(bare).not.toContain('200 lines')
-  expect(bare).not.toContain('truncation')
+  expect(bare).toContain('When the output indicates truncation, read a section with offset or refine the search.')
   expect(bare).toContain('Codeflow is active.')
   expect(bare).toContain('Permissions and project instructions still apply.')
-  expect(full.startsWith(bare)).toBe(true)
+  expect(full.split('\n').filter(line => !line.includes(TRIM_LINE) && !line.includes('200 lines')).join('\n')).toBe(bare)
 })
 
 test('trimNotice defaults to auto and ignores anything but on and off', () => {
@@ -159,7 +159,8 @@ test('active mode drops the trimming lines, and keeps the rest, when token-saver
   expect(text).toContain('For batch edits, check the real diff and run the tests.')
   expect(text).toContain('Permissions and project instructions still apply.')
   expect(text).not.toContain(TRIM_LINE)
-  expect(text).not.toContain('truncation')
+  expect(text).not.toContain('200 lines')
+  expect(text).toContain('When the output indicates truncation, read a section with offset or refine the search.')
 })
 
 test('a reducer the request lists only through the session tool pool is found too', async ($, on) => {
