@@ -4,6 +4,7 @@ import { operationsSection } from './lib/prompt'
 import { MAX_STATE_CHARS, MAX_STATE_ENTRIES, pruneState, STATE_TTL_MS, type CacheEntry } from './lib/state'
 import { logPath } from './lib/audit'
 import { resolveToggle } from './lib/env'
+import { hasOtherReducer, resolveTrimNotice } from './lib/reducers'
 import {
   countToolCall, finalizeTurnTelemetry, newSessionTelemetry, newTurnTelemetry,
   observeStep, observeThinkingBlock, snapshotContext, telemetryExport,
@@ -27,6 +28,7 @@ interface CodeflowOptions {
   thinking?: boolean
   sessionLog?: boolean
   spendLedger?: boolean
+  trimNotice?: string
 }
 
 const SPEND_TOOL = 'mcp__codeflow__spend_report'
@@ -61,6 +63,7 @@ export function register(on: On, options: CodeflowOptions = {}) {
   const countThinking = options.thinking === true
   const sessionLog = options.sessionLog === true
   const spendLedger = options.spendLedger !== false
+  const trimNotice = resolveTrimNotice(options.trimNotice)
   let toggle = resolveToggle(undefined)
   let runId: string | null = null
   let cwd = ''
@@ -91,10 +94,16 @@ export function register(on: On, options: CodeflowOptions = {}) {
   on('prompt.compose', async ($, e, next) => {
     const result = await next(e)
     if (!toggle.enabled || result.sections.some(section => section.id === 'codeflow:operations')) return result
+    let announceTrim = trimNotice === 'on'
+    if (trimNotice === 'auto') {
+      const offered = [...e.tools]
+      if (!hasOtherReducer(offered)) offered.push(...(await $.tool.list().catch(() => [])).map(tool => tool.name))
+      announceTrim = !hasOtherReducer(offered)
+    }
     return {
       sections: [
         ...result.sections,
-        { id: 'codeflow:operations', text: operationsSection(limits), scope: 'session' },
+        { id: 'codeflow:operations', text: operationsSection(limits, announceTrim), scope: 'session' },
       ],
     }
   })

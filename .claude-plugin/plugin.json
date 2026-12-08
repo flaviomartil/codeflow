@@ -40,6 +40,13 @@
       "description": "Writes a numeric session summary to .codeflow in the project.",
       "default": false
     },
+    "trimNotice": {
+      "type": "string",
+      "title": "Trimming notice in the prompt",
+      "description": "auto: tell the model that long read and search results may be shortened, unless another result reducer such as token-saver is loaded. on: always tell it. off: never tell it.",
+      "options": ["auto", "on", "off"],
+      "default": "auto"
+    },
     "spendLedger": {
       "type": "boolean",
       "title": "Spend ledger",

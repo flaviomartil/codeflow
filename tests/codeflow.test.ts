@@ -1,6 +1,9 @@
 import type { EngineInterface, On } from 'claude-code'
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, mock, test, type Engine } from 'claude-code/testing'
 import { resolveToggle } from '../hooks/lib/env'
+import { hasOtherReducer, resolveTrimNotice } from '../hooks/lib/reducers'
+import { operationsSection } from '../hooks/lib/prompt'
+import { DEFAULT_LIMITS } from '../hooks/lib/limits'
 import { newSessionTelemetry, observeThinkingBlock, newTurnTelemetry, sumUsage, totalInput } from '../hooks/lib/telemetry'
 import {
   addRequest, aggregate, buildCompareReport, buildSpendReport, COMPACT_PER_RUN, compactedKey, compactLedger, contextKey,
@@ -100,6 +103,105 @@ test('active mode adds a session section to the prompt', async ($, on) => {
   expect(composed.sections[1]?.scope).toBe('session')
   expect(composed.sections).toHaveLength(2)
 })
+
+const TRIM_LINE = 'may be reduced'
+const REDUCER_TOOL = 'mcp__token-saver__tk_raw'
+
+async function composedText($: Engine, tools: readonly string[] = []): Promise<string> {
+  const composed = await $.prompt.compose({ ...compose, tools })
+  return composed.sections.find(section => section.id === 'codeflow:operations')?.text ?? ''
+}
+
+test('the trimming notice is a pure choice of the section text', () => {
+  const full = operationsSection(DEFAULT_LIMITS)
+  const bare = operationsSection(DEFAULT_LIMITS, false)
+  expect(full).toContain(TRIM_LINE)
+  expect(full).toContain('200 lines, 20 entries or 2000 characters')
+  expect(full).toContain('When the output indicates truncation')
+  expect(bare).not.toContain(TRIM_LINE)
+  expect(bare).not.toContain('200 lines')
+  expect(bare).not.toContain('truncation')
+  expect(bare).toContain('Codeflow is active.')
+  expect(bare).toContain('Permissions and project instructions still apply.')
+  expect(full.startsWith(bare)).toBe(true)
+})
+
+test('trimNotice defaults to auto and ignores anything but on and off', () => {
+  expect(resolveTrimNotice(undefined)).toBe('auto')
+  expect(resolveTrimNotice('auto')).toBe('auto')
+  expect(resolveTrimNotice('on')).toBe('on')
+  expect(resolveTrimNotice('off')).toBe('off')
+  expect(resolveTrimNotice('ON')).toBe('auto')
+  expect(resolveTrimNotice(true)).toBe('auto')
+})
+
+test('only a known result reducer counts as another reducer', () => {
+  expect(hasOtherReducer(['Read', 'Bash', REDUCER_TOOL])).toBe(true)
+  expect(hasOtherReducer(['mcp__plugin_token-saver_token-saver__tk_raw'])).toBe(true)
+  expect(hasOtherReducer(['Read', 'Bash', 'mcp__codeflow__spend_report', 'mcp__other__tk_raw'])).toBe(false)
+  expect(hasOtherReducer([])).toBe(false)
+})
+
+test('active mode promises trimming when nothing else reduces results', async ($, on) => {
+  mockSession(on, { CLAUDE_CODEFLOW_ENABLED: '1' })
+  on('tool.list', () => ({ value: [{ name: 'Read', description: 'Read', mcp: false }] }))
+  await $.session.start(start)
+  const text = await composedText($, ['Read', 'Bash'])
+  expect(text).toContain(TRIM_LINE)
+  expect(text).toContain('When the output indicates truncation')
+})
+
+test('active mode drops the trimming lines, and keeps the rest, when token-saver is offered to the model', async ($, on) => {
+  mockSession(on, { CLAUDE_CODEFLOW_ENABLED: '1' })
+  await $.session.start(start)
+  const text = await composedText($, ['Read', 'Bash', REDUCER_TOOL])
+  expect(text).toContain('Codeflow is active.')
+  expect(text).toContain('For batch edits, check the real diff and run the tests.')
+  expect(text).toContain('Permissions and project instructions still apply.')
+  expect(text).not.toContain(TRIM_LINE)
+  expect(text).not.toContain('truncation')
+})
+
+test('a reducer the request lists only through the session tool pool is found too', async ($, on) => {
+  mockSession(on, { CLAUDE_CODEFLOW_ENABLED: '1' })
+  on('tool.list', () => ({ value: [{ name: REDUCER_TOOL, description: 'Returns the hidden part', mcp: true }] }))
+  await $.session.start(start)
+  expect(await composedText($, ['Read'])).not.toContain(TRIM_LINE)
+})
+
+test('trimNotice on keeps the promise next to another reducer', { options: { trimNotice: 'on' } }, async ($, on) => {
+  mockSession(on, { CLAUDE_CODEFLOW_ENABLED: '1' })
+  await $.session.start(start)
+  expect(await composedText($, [REDUCER_TOOL])).toContain(TRIM_LINE)
+})
+
+test('trimNotice off never makes the promise', { options: { trimNotice: 'off' } }, async ($, on) => {
+  mockSession(on, { CLAUDE_CODEFLOW_ENABLED: '1' })
+  await $.session.start(start)
+  expect(await composedText($, ['Read'])).not.toContain(TRIM_LINE)
+})
+
+test('passive mode adds no section whatever trimNotice says', { options: { trimNotice: 'on' } }, async ($, on) => {
+  mockSession(on)
+  await $.session.start(start)
+  expect(await composedText($, [REDUCER_TOOL])).toBe('')
+})
+
+test('trimming itself is unchanged next to another reducer: the notice is only text',
+  { options: { maxFileLines: 2, maxToolResultChars: 120 } }, async ($, on) => {
+    mockSession(on, { CLAUDE_CODEFLOW_ENABLED: '1' })
+    const raw = ['line 1', 'line 2', 'fixture text '.repeat(100)].join('\n')
+    on('tool.call', () => ({ result: raw }))
+    await $.session.start(start)
+    expect(await composedText($, [REDUCER_TOOL])).not.toContain(TRIM_LINE)
+    await $.turn.start({ text: 'read', turnId: 't1' })
+    await $.tool.call({ tool: 'Read', file_path: '/work/example.txt', tool_use_id: 'read1' })
+    const row = await $.session.append({
+      door: 'tool-result', uuid: 'row1', origin: { kind: 'tool', tool: 'Read' },
+      message: { type: 'user', role: 'user', content: [{ type: 'tool_result', tool_use_id: 'read1', content: raw }] },
+    })
+    expect((row.message?.content[0]?.content as string).length).toBeLessThan(raw.length)
+  })
 
 test('active mode never changes a permission decision', async ($, on) => {
   mockSession(on, { CLAUDE_CODEFLOW_ENABLED: '1' })

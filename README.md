@@ -176,7 +176,7 @@ Or for every session, in `~/.claude/settings.json`:
 
 In active mode Codeflow does two things:
 
-- It adds a short section to the prompt that asks for targeted searches and tells the model that long results may be shortened.
+- It adds a short section to the prompt that asks for targeted searches and tells the model that long results may be shortened. Codeflow only shortens `Read`, `Grep` and `Glob` results, so the shortening notice is left out when a known result reducer such as token-saver is loaded and already shortens other output. The `trimNotice` option controls this.
 - It shortens eligible `Read`, `Grep` and `Glob` results in the context to the limits set in the options. The tool still receives the full output, and a marker says how much was cut and how to read the rest.
 
 The variable is read at startup. A missing value, `0` or an invalid value keeps passive mode. Measurement is the same in both modes.
@@ -208,6 +208,7 @@ Set these in the plugin configuration.
 | `maxFileLines` | 200 | Lines of a read file kept in the context, in active mode |
 | `maxToolResultChars` | 2,000 | Characters of a tool result kept in the context, in active mode. Values below 64 use the default |
 | `maxListItems` | 20 | Lines of a search result kept in the context, in active mode |
+| `trimNotice` | `auto` | Whether the active-mode prompt section says long read and search results may be shortened. `auto` leaves the notice out when a known result reducer (token-saver) is among the tools the model can call; `on` always says it; `off` never says it |
 | `thinking` | Off | Counts reasoning blocks and words. It never copies the text |
 | `sessionLog` | Off | Writes a numeric summary to `.codeflow/session-<id>.ndjson` in the project on exit. Add `.codeflow/` to the project's `.gitignore` |
 
