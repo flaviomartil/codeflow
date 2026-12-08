@@ -1,6 +1,6 @@
 {
   "name": "codeflow",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Turn telemetry and an opt-in context reduction experiment for Claude Code",
   "author": { "name": "Codeflow" },
   "userConfig": {
