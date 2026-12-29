@@ -78,7 +78,7 @@ test('toggle is passive by default, active only with opt-in', () => {
   expect(resolveToggle('invalid')).toEqual({ enabled: false, invalid: true })
 })
 
-test('passive mode preserves native sections and counts tools', async ($, on) => {
+test('passive mode preserves native sections and counts tools', { options: { turnSummary: true } }, async ($, on) => {
   mockSession(on)
   on('tool.call', () => ({ result: 'ok' }))
   await $.session.start(start)
@@ -92,6 +92,14 @@ test('passive mode preserves native sections and counts tools', async ($, on) =>
   expect(ended.text).toContain('new input 100')
   expect(ended.text).toContain('total input 175')
   expect(ended.text).toContain('context 6%')
+})
+
+test('the turn summary is silent by default', async ($, on) => {
+  mockSession(on)
+  await $.session.start(start)
+  await $.turn.start({ text: 'query', turnId: 't1' })
+  const ended = await $.turn.complete(completion)
+  expect(ended.text).toBe(completion.answer)
 })
 
 test('active mode adds a session section to the prompt', async ($, on) => {
@@ -325,7 +333,7 @@ test('missing tokens stay unavailable', () => {
   expect(sumUsage([first, second])?.input).toBe(null)
 })
 
-test('counts grouping from the tools proposed in the step', async ($, on) => {
+test('counts grouping from the tools proposed in the step', { options: { turnSummary: true } }, async ($, on) => {
   mockSession(on)
   on('turn.step', async function* ($, e) {
     return {
@@ -1596,7 +1604,7 @@ test('bad spend tool input answers a usage line and is tolerant otherwise', asyn
   expect(await tool({ report: 'why', days: 'soon' })).toContain('last 1 day(s)')
 })
 
-test('the general tool.call hook keeps counting other tools next to the spend tool', async ($, on) => {
+test('the general tool.call hook keeps counting other tools next to the spend tool', { options: { turnSummary: true } }, async ($, on) => {
   mockSession(on)
   storeMock(on, new Map<string, unknown>())
   on('tool.call', () => ({ result: 'ok' }))
@@ -1608,7 +1616,7 @@ test('the general tool.call hook keeps counting other tools next to the spend to
   expect(ended.text).toContain('2 call(s)')
 })
 
-test('turn USD is the session cost delta over the turn and is omitted when the delta is zero', async ($, on) => {
+test('turn USD is the session cost delta over the turn and is omitted when the delta is zero', { options: { turnSummary: true } }, async ($, on) => {
   const counter = { usd: 1 }
   mockSession(on, {}, counter)
   const values = new Map<string, unknown>()
@@ -1677,7 +1685,7 @@ test('rebuild counters are summed by merge and by compaction', () => {
   })
 })
 
-test('the summary line names the cache rebuild of the turn', async ($, on) => {
+test('the summary line names the cache rebuild of the turn', { options: { turnSummary: true } }, async ($, on) => {
   mockSession(on)
   storeMock(on, new Map<string, unknown>())
   on('turn.step', async function* ($, e) {
