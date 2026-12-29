@@ -26,7 +26,7 @@
       "type": "boolean",
       "title": "Summary per response",
       "description": "Shows duration, requests, tools, tokens and context under each response.",
-      "default": true
+      "default": false
     },
     "thinking": {
       "type": "boolean",

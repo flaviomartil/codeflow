@@ -204,7 +204,7 @@ Set these in the plugin configuration.
 | Option | Default | Effect |
 | --- | --- | --- |
 | `spendLedger` | On | Keeps the spend ledger described above |
-| `turnSummary` | On | Shows the summary line under each response |
+| `turnSummary` | Off | Shows the summary line under each response when enabled |
 | `maxFileLines` | 200 | Lines of a read file kept in the context, in active mode |
 | `maxToolResultChars` | 2,000 | Characters of a tool result kept in the context, in active mode. Values below 64 use the default |
 | `maxListItems` | 20 | Lines of a search result kept in the context, in active mode |

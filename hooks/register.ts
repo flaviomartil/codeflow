@@ -59,7 +59,7 @@ export function register(on: On, options: CodeflowOptions = {}) {
     maxToolResultChars: positiveLimit(options.maxToolResultChars, DEFAULT_LIMITS.maxToolResultChars, 64),
     maxListItems: positiveLimit(options.maxListItems, DEFAULT_LIMITS.maxListItems),
   }
-  const showSummary = options.turnSummary !== false
+  const showSummary = options.turnSummary === true
   const countThinking = options.thinking === true
   const sessionLog = options.sessionLog === true
   const spendLedger = options.spendLedger !== false
